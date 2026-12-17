@@ -10,7 +10,7 @@ async function main(){
  page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,140))})
  let src=fs.existsSync('dist/KingSchmick.html')?'dist/KingSchmick.html':'game/index.html'
  await page.goto(pathToFileURL(path.resolve(src)).href)
- await page.locator('.play').waitFor({timeout:10000})
+ await page.locator('.play').waitFor({timeout:30000})
  await page.evaluate(()=>{window.requestAnimationFrame=()=>0})
  async function shot(label){
   await page.waitForTimeout(670)

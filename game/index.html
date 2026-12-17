@@ -1163,9 +1163,12 @@ let crimson;function artReady(){
  size();heroImg=sprite(heroAsset,116,24,960,1200,300);regular=sprite(portraits,140,149,648,602,115);kingImg=sprite(portraits,982,81,646,673,164)
  terrain=sprite(plazaAsset,0,0,1254,1254,928);backdrop=cityAsset;compileArt()
  crimson=sprite(heroImg,0,0,heroImg.width,heroImg.height,300)
- let ctx=crimson.getContext('2d'),buf=ctx.getImageData(0,0,300,crimson.height),d=buf.data
+ let ctx=crimson.getContext('2d')
+ try{
+ let buf=ctx.getImageData(0,0,300,crimson.height),d=buf.data
  for(let i=0;i<d.length;i+=4)if(d[i]<d[i+1]*.7&&d[i+2]>d[i]*1.2&&d[i+1]>25){let v=d[i+1];d[i]=min(255,v*1.42);d[i+1]=v*.23;d[i+2]=v*.24}
  ctx.putImageData(buf,0,0)
+ }catch(e){if(e.name!=='SecurityError')throw e;ctx.filter='hue-rotate(183deg) saturate(1.4)';ctx.drawImage(heroImg,0,0,300,205,0,0,300,205)}
 }
 function disk(x,y,r,f,h=r){if(r<=0||h<=0)return;c.beginPath();c.ellipse(x,y,r,h,0,0,TAU);c.fillStyle=f;c.fill()}
 function rect(x,y,w,h,f){c.fillStyle=f;c.fillRect(x,y,w,h)}
