@@ -21,6 +21,10 @@ jobs:
       - name: Build and test the one-click game
         shell: pwsh
         run: ./windows/Build.ps1 -Version "1.0.$env:GITHUB_RUN_NUMBER"
+      - name: Prepare isolated browser tests
+        run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+      - name: Check the packaged game, five districts and every skill rank
+        run: node tests/visuals.cjs
       - name: Publish verified files
         shell: pwsh
         env:
