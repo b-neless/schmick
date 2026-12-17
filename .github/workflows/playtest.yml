@@ -1,0 +1,22 @@
+name: Playtest
+on:
+  push:
+    branches: [playtest]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+      - run: node tests/visuals.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: previews
+          path: previews
+
