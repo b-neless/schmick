@@ -5,10 +5,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Windows.Forms;
-using System.Diagnostics;
 using System.Threading.Tasks;
-[assembly:AssemblyTitle("King Schmick Setup")]
-[assembly:AssemblyDescription("Install or remove King Schmick for this Windows user")]
 internal sealed class Setup : Form {
     readonly CheckBox desktop=new CheckBox(),update=new CheckBox();
     readonly Button install=new Button(),remove=new Button();
@@ -50,22 +47,52 @@ internal sealed class Setup : Form {
         using(var input=zipped?(Stream)new GZipStream(original,CompressionMode.Decompress):original)
         using(var data=new MemoryStream()){input.CopyTo(data);return data.ToArray();}
     }
-    internal static void Extract(string folder){
-        byte[] game=Unpack("Game.gz",true);
-        byte[] launcher=Unpack("Launcher.exe",false);
-        if(Game.Digest(game)!=Payload.GameHash||Game.Digest(launcher)!=Payload.LaunchHash||Game.VersionOf(game).ToString(3)!=Game.Build)
-            throw new InvalidDataException("The installer contents are damaged.");
+    static bool Extract(string folder,bool repair){
         Directory.CreateDirectory(folder);
         var local=Path.Combine(folder,Game.Name);
-        if(Game.Current(local)<=new Version(Game.Build))Game.Save(local,game);
-        Game.Save(Path.Combine(folder,Game.Launcher),launcher);
+        var exe=Path.Combine(folder,Game.Launcher);
+        var current=Game.Current(local);
+        var build=new Version(Game.Build);
+        bool refresh=current<build;
+        bool replace=!File.Exists(exe);
+        if(!replace){
+            try{
+                var version=AssemblyName.GetAssemblyName(exe).Version;
+                var bundled=Assembly.GetExecutingAssembly().GetName().Version;
+                replace=version<bundled || (version==bundled && (repair || Game.Digest(File.ReadAllBytes(exe))!=Payload.LaunchHash));
+            }catch(BadImageFormatException){replace=true;}
+        }
+        if(refresh || (repair && current==build)){
+            byte[] game=Unpack("Game.gz",true);
+            if(Game.Digest(game)!=Payload.GameHash||Game.VersionOf(game)!=build)
+                throw new InvalidDataException("Game content is damaged. Download KingSchmick.exe again.");
+            Game.Save(local,game);
+        }
+        if(replace){
+            byte[] launcher=Unpack("Launcher.exe",false);
+            if(Game.Digest(launcher)!=Payload.LaunchHash)
+                throw new InvalidDataException("Launcher is damaged. Download KingSchmick.exe again.");
+            Game.Save(exe,launcher);
+        }
+        return refresh;
+    }
+    internal static void StartGame(string folder,Action shortcut,Action<bool> play){
+        bool fresh=Extract(folder,false);
+        try{shortcut();}
+        catch(COMException){}
+        catch(UnauthorizedAccessException){}
+        catch(IOException){}
+        play(fresh);
+    }
+    static void AddStartMenuLink(){
+        if(!File.Exists(Link(false)))Shortcut(false,true);
     }
     void AddLabel(string text,Rectangle r,float size,Color color,bool title){
         var l=new Label{Bounds=r,Text=text,ForeColor=color,Font=new Font(title?"Georgia":"Segoe UI",size,title?FontStyle.Bold:FontStyle.Regular)};
         Controls.Add(l);
     }
     Setup(){
-        Text="King Schmick  /  Setup";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;
+        Text="King Schmick  /  Settings";StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;
         MaximizeBox=false;MinimizeBox=false;BackColor=Game.Navy;Icon=Game.Logo;
         AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);ClientSize=new Size(534,431);
         using(var banner=Resource("Banner.png"))using(var pic=Image.FromStream(banner))
@@ -81,7 +108,7 @@ internal sealed class Setup : Form {
         message.Font=new Font("Segoe UI",9);message.ForeColor=Color.LightSteelBlue;message.Bounds=new Rectangle(25,295,485,55);
         message.Text="Installs for your account and adds a Start menu shortcut.\r\n"+Game.Home;
         Controls.Add(message);
-        install.Text=installed?"Repair / update":"Install game";
+        install.Text=installed?"Save and repair":"Save settings";
         install.Font=new Font("Segoe UI",11,FontStyle.Bold);install.BackColor=Game.Gold;install.FlatStyle=FlatStyle.Flat;
         install.Bounds=new Rectangle(307,361,201,46);Controls.Add(install);
         remove.Text=installed?"Uninstall":"Cancel";remove.FlatStyle=FlatStyle.Flat;remove.ForeColor=Color.White;
@@ -97,22 +124,25 @@ internal sealed class Setup : Form {
             }catch(Exception e){Game.Error(e);}
         };
         install.Click+=async delegate{
-            if(install.Text=="Play game"){
-                try{Process.Start(new ProcessStartInfo(Game.Exe){UseShellExecute=false});Close();}catch(Exception e){Game.Error(e);}return;
-            }
             install.Enabled=remove.Enabled=desktop.Enabled=update.Enabled=false;message.Text="Verifying and installing game files ...";
             try{
-                await Task.Run(()=>Extract(Game.Home));
+                await Task.Run(()=>Extract(Game.Home,true));
                 if(!update.Checked)Game.Save(Game.OptOut,new byte[0]);else File.Delete(Game.OptOut);
                 Shortcut(false,true);Shortcut(true,desktop.Checked);
-                message.Text="Installed. Start from the Windows Start menu or select Play game.\r\nRun this installer again to change settings or uninstall.";
-                install.Text="Play game";remove.Text="Uninstall";
-            }catch(Exception e){message.Text="Setup did not finish. Close any open launcher and try again.";Game.Error(e);desktop.Enabled=update.Enabled=true;}
+                Close();
+            }catch(Exception e){message.Text="Could not save changes. Close any open launcher and try again.";Game.Error(e);desktop.Enabled=update.Enabled=true;}
             finally{install.Enabled=remove.Enabled=true;}
         };
     }
-    [STAThread] static void Main(){
-        try{ Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);using(var f=new Setup())Application.Run(f); }
+    [STAThread] static void Main(string[] args){
+        try{
+            Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+            if(Array.IndexOf(args,"--manage")>=0 || (Control.ModifierKeys & Keys.Shift)!=0){
+                using(var f=new Setup())Application.Run(f);
+                return;
+            }
+            StartGame(Game.Home,AddStartMenuLink,Launch.Run);
+        }
         catch(Exception e){Game.Error(e);}
     }
 }

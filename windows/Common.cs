@@ -35,6 +35,7 @@ internal static class Game {
     }
     internal static Version Current(string path) {
         try { using(var f=File.OpenRead(path)) { byte[] head=new byte[512];f.Read(head,0,512);return VersionOf(head); } }
+        catch(InvalidDataException) { return new Version(0,0,0); }
         catch(IOException) { return new Version(0,0,0); }
     }
     internal static void Save(string file, byte[] data) {

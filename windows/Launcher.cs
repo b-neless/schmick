@@ -35,7 +35,6 @@ internal sealed class Launch : Form {
         var skip=new Button{Text="Play offline now",Bounds=new Rectangle(23,109,160,37),BackColor=Game.Gold,FlatStyle=FlatStyle.Flat};
         skip.Click+=delegate{Play();};Controls.Add(skip);
         Shown+=async delegate{
-            if(File.Exists(Game.OptOut)){Play();return;}
             try{
                 stop.CancelAfter(90000);
                 await Task.Run(()=>Updates.Check(stop.Token,msg=>{
@@ -48,13 +47,18 @@ internal sealed class Launch : Form {
     }
     void Play(){
         if(opening||IsDisposed)return;opening=true;stop.Cancel();
-        try {
-            if(!File.Exists(Game.Local))throw new FileNotFoundException("Game data is missing. Please run KingSchmick-Setup.exe again.");
-            Process.Start(Window(Browser(),Game.Local));
-        }catch(Exception e){Game.Error(e);}finally{Close();}
+        try {OpenGame();}catch(Exception e){Game.Error(e);}finally{Close();}
+    }
+    static void OpenGame(){
+        if(!File.Exists(Game.Local))throw new FileNotFoundException("Game data is missing. Open the downloaded KingSchmick.exe again to repair it.");
+        Process.Start(Window(Browser(),Game.Local));
+    }
+    internal static void Run(bool immediate){
+        if(immediate||File.Exists(Game.OptOut)){OpenGame();return;}
+        using(var f=new Launch())Application.Run(f);
     }
     [STAThread] static void Main(){
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-        using(var f=new Launch())Application.Run(f);
+        try{Run(false);}catch(Exception e){Game.Error(e);}
     }
 }

@@ -40,10 +40,10 @@ try {
     $launchHash=Get-Digest 'obj\KingSchmick.exe'
     $payload='internal static class Payload { internal const string GameHash="sha256:'+$gameHash+'", LaunchHash="sha256:'+$launchHash+'"; }'
     [IO.File]::WriteAllText("$root\obj\Payload.cs",$payload,$utf)
-    Invoke-Checked $compiler ($common+@('/target:winexe','/out:dist\KingSchmick-Setup.exe','/resource:obj\Game.gz,Game.gz','/resource:obj\KingSchmick.exe,Launcher.exe','/resource:obj\Banner.png,Banner.png','obj\Payload.cs','windows\Setup.cs','obj\Version.cs','windows\Common.cs'))
+    Invoke-Checked $compiler ($common+@('/target:winexe','/main:Setup','/out:dist\KingSchmick.exe','/resource:obj\Game.gz,Game.gz','/resource:obj\KingSchmick.exe,Launcher.exe','/resource:obj\Banner.png,Banner.png','obj\Payload.cs','windows\Setup.cs','windows\Launcher.cs','obj\Version.cs','windows\Common.cs'))
     Invoke-Checked $compiler ($common+@('/target:exe','/main:Tests','/out:obj\Tests.exe','windows\Tests.cs','windows\Launcher.cs','obj\Version.cs','windows\Common.cs'))
     Invoke-Checked "$root\obj\Tests.exe" @()
-    $sum=Get-Digest 'dist\KingSchmick-Setup.exe'
-    [IO.File]::WriteAllLines("$root\dist\SHA256SUMS.txt",[string[]]@("$sum  KingSchmick-Setup.exe","$gameHash  KingSchmick.html"),$utf)
+    $sum=Get-Digest 'dist\KingSchmick.exe'
+    [IO.File]::WriteAllLines("$root\dist\SHA256SUMS.txt",[string[]]@("$sum  KingSchmick.exe","$gameHash  KingSchmick.html"),$utf)
     Get-Content 'dist\SHA256SUMS.txt'
 } finally { Pop-Location }

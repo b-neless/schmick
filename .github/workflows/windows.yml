@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build and test the game and installer
+      - name: Build and test the one-click game
         shell: pwsh
         run: ./windows/Build.ps1 -Version "1.0.$env:GITHUB_RUN_NUMBER"
       - name: Publish verified files
@@ -27,4 +27,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "v1.0.$env:GITHUB_RUN_NUMBER"
-          gh release create $tag dist/KingSchmick-Setup.exe dist/KingSchmick.html dist/SHA256SUMS.txt --target "$env:GITHUB_SHA" --title "King Schmick $tag" --notes "Run KingSchmick-Setup.exe for Windows. Existing installations can update the game on launch. This installer is unsigned." --latest
+          gh release create $tag dist/KingSchmick.exe dist/KingSchmick.html dist/SHA256SUMS.txt --target "$env:GITHUB_SHA" --title "King Schmick $tag" --notes "Open KingSchmick.exe once to install and play. Future launches check for game updates. Hold Shift while opening the download for settings or removal. The executable is unsigned." --latest
